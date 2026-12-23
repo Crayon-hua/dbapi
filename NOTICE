@@ -1,0 +1,14 @@
+dbapi
+Copyright (c) 2026 dbapi contributors
+
+This product is a derivative work based on magic-api
+(https://github.com/ssssssss-team/magic-api), Copyright (c) 2020 小东,
+licensed under the MIT License.
+
+The original magic-api copyright notice and the MIT License text are
+preserved in the LICENSE file. Modifications made in dbapi are also
+distributed under the MIT License.
+
+The script engine used at runtime is magic-script
+(https://gitee.com/ssssssss-team/magic-script), which is a separate
+project fetched as an external Maven dependency (org.ssssssss:magic-script).

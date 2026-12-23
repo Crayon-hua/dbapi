@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.smartj.dbapi</groupId>
+        <artifactId>dbapi-parent</artifactId>
+        <version>2.2.2</version>
+    </parent>
+    <artifactId>dbapi-servlet</artifactId>
+    <packaging>pom</packaging>
+    <name>dbapi-servlet</name>
+    <description>auto generate http api</description>
+    <modules>
+        <module>dbapi-servlet-jakarta</module>
+    </modules>
+    <dependencies>
+        <dependency>
+            <groupId>com.smartj.dbapi</groupId>
+            <artifactId>dbapi</artifactId>
+        </dependency>
+    </dependencies>
+</project>
