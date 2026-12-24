@@ -1,0 +1,57 @@
+name: dbapi
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: dbapi-mysql
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dbapi}
+      MYSQL_USER: ${MYSQL_USER:-dbapi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dbapi123456}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../db/magic_audit_log.sql:/docker-entrypoint-initdb.d/02-audit.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  dbapi:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: dbapi:${DBAPI_IMAGE_TAG:-latest}
+    container_name: dbapi-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "${DBAPI_PORT:-8888}:8888"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1g}
+      DBAPI_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-dbapi}?allowMultiQueries=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+      DBAPI_DATASOURCE_USERNAME: ${MYSQL_USER:-dbapi}
+      DBAPI_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-dbapi123456}
+      DBAPI_ADMIN_USERNAME: ${DBAPI_ADMIN_USERNAME:-admin}
+      DBAPI_ADMIN_PASSWORD: ${DBAPI_ADMIN_PASSWORD:-admin123456}
+      DBAPI_SECRET_KEY: ${DBAPI_SECRET_KEY:-}
+    volumes:
+      # 动态数据源驱动与插件安装目录（${user.home}/.dbapi）
+      - dbapi-data:/home/dbapi/.dbapi
+
+volumes:
+  mysql-data:
+  dbapi-data:
