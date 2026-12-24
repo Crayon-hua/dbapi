@@ -9,7 +9,7 @@ export default (opt) => {
     opt.i18n.add('zh-cn', localZhCN)
     opt.i18n.add('en', localEn)
     return {
-        toolbars: [{
+        headerActions: [{
             id: 'project-manager',
             title: 'project.title',
             icon: 'options',

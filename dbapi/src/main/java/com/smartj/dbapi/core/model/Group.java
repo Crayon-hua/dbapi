@@ -21,6 +21,11 @@ public class Group extends Attributes<Object> {
 
 	private String path;
 
+	/**
+	 * 所属项目编码，空视为默认项目
+	 */
+	private String projectCode;
+
 	private Long createTime;
 
 	private Long updateTime;
@@ -87,6 +92,14 @@ public class Group extends Attributes<Object> {
 		this.path = path;
 	}
 
+	public String getProjectCode() {
+		return projectCode;
+	}
+
+	public void setProjectCode(String projectCode) {
+		this.projectCode = projectCode;
+	}
+
 	public List<Path> getPaths() {
 		return paths;
 	}
@@ -110,6 +123,7 @@ public class Group extends Attributes<Object> {
 		group.setType(this.type);
 		group.setPaths(this.paths);
 		group.setPath(this.path);
+		group.setProjectCode(this.projectCode);
 		group.setProperties(this.properties);
 		group.setParentId(this.parentId);
 		group.setOptions(this.options);
@@ -153,11 +167,11 @@ public class Group extends Attributes<Object> {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		Group group = (Group) o;
-		return Objects.equals(id, group.id) && Objects.equals(name, group.name) && Objects.equals(type, group.type) && Objects.equals(parentId, group.parentId) && Objects.equals(path, group.path) && Objects.equals(createTime, group.createTime) && Objects.equals(updateTime, group.updateTime) && Objects.equals(createBy, group.createBy) && Objects.equals(updateBy, group.updateBy) && Objects.equals(paths, group.paths) && Objects.equals(options, group.options);
+		return Objects.equals(id, group.id) && Objects.equals(name, group.name) && Objects.equals(type, group.type) && Objects.equals(parentId, group.parentId) && Objects.equals(path, group.path) && Objects.equals(projectCode, group.projectCode) && Objects.equals(createTime, group.createTime) && Objects.equals(updateTime, group.updateTime) && Objects.equals(createBy, group.createBy) && Objects.equals(updateBy, group.updateBy) && Objects.equals(paths, group.paths) && Objects.equals(options, group.options);
 	}
 
 	@Override
 	public int hashCode() {
-		return Objects.hash(id, name, type, parentId, path, createTime, updateTime, createBy, updateBy, paths, options);
+		return Objects.hash(id, name, type, parentId, path, projectCode, createTime, updateTime, createBy, updateBy, paths, options);
 	}
 }

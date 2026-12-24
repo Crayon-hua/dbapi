@@ -40,6 +40,8 @@ public interface JsonCodeConstants {
 
 	JsonCode RESOURCE_TYPE_MISMATCH = new JsonCode(1038, "资源类型不匹配，禁止跨类型覆盖");
 
+	JsonCode PROJECT_GROUP_CONFLICT = new JsonCode(1039, "禁止跨项目移动分组或资源");
+
 	JsonCode REQUEST_METHOD_REQUIRED = new JsonCode(1012, "请求方法不能为空");
 
 	JsonCode REQUEST_PATH_REQUIRED = new JsonCode(1013, "请求路径不能为空");

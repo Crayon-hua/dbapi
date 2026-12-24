@@ -1,5 +1,6 @@
 package com.smartj.dbapi.core.web;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import com.smartj.dbapi.core.config.Constants;
 import com.smartj.dbapi.core.config.MagicConfiguration;
@@ -173,6 +174,7 @@ public class MagicResourceController extends MagicController implements MagicExc
 		TreeNode<Attributes<Object>> value = new TreeNode<>();
 		value.setNode(groupNode.getNode());
 		groupNode.getChildren().stream()
+				.filter(it -> supportsProject(it.getNode(), projectCode))
 				.filter(it -> allowVisit(request, Authorization.VIEW, it.getNode()))
 				.map(it -> process(it, request, projectCode))
 				.forEach(value::addChild);
@@ -188,5 +190,19 @@ public class MagicResourceController extends MagicController implements MagicExc
 					.forEach(value::addChild);
 		}
 		return value;
+	}
+
+	private boolean supportsProject(Group group, String projectCode) {
+		if (projectCode == null) {
+			return true;
+		}
+		if (group == null) {
+			return false;
+		}
+		String id = StringUtils.defaultString(group.getId());
+		if ("0".equals(id) || id.endsWith(":0")) {
+			return true;
+		}
+		return Objects.equals(StringUtils.trimToEmpty(projectCode), StringUtils.trimToEmpty(group.getProjectCode()));
 	}
 }

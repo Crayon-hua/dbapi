@@ -287,10 +287,33 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 		notNull(group.getParentId(), GROUP_ID_REQUIRED);
 		MagicResourceStorage<? extends MagicEntity> storage = storages.get(group.getType());
 		return writeLock(() -> {
+			boolean creating = group.getId() == null || !groupCache.containsKey(group.getId());
+			Group oldGroup = creating ? null : groupCache.get(group.getId());
+			if (creating) {
+				if (Constants.ROOT_ID.equals(group.getParentId())) {
+					// 根下分组归属传入的项目，未指定时视为默认项目
+					group.setProjectCode(StringUtils.trimToEmpty(group.getProjectCode()));
+				} else {
+					Group parent = groupCache.get(group.getParentId());
+					notNull(parent, GROUP_NOT_FOUND);
+					// 子分组继承上级分组的项目归属
+					group.setProjectCode(StringUtils.trimToEmpty(parent.getProjectCode()));
+				}
+			} else {
+				String oldProjectCode = StringUtils.trimToEmpty(oldGroup.getProjectCode());
+				if (!Constants.ROOT_ID.equals(group.getParentId())) {
+					Group parent = groupCache.get(group.getParentId());
+					notNull(parent, GROUP_NOT_FOUND);
+					// 禁止跨项目挂载分组
+					isTrue(Objects.equals(oldProjectCode, StringUtils.trimToEmpty(parent.getProjectCode())), PROJECT_GROUP_CONFLICT);
+				}
+				// 分组项目归属不可变更
+				group.setProjectCode(oldProjectCode);
+			}
 			Resource resource;
 			// 判断是否要保存到根节点下
 			if (Constants.ROOT_ID.equals(group.getParentId())) {
-				resource = root.getDirectory(group.getType());
+				resource = getGroupBaseResource(group.getType(), group.getProjectCode());
 			} else {
 				// 找到上级分组
 				resource = getGroupResource(group.getParentId());
@@ -299,7 +322,7 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			}
 			Resource groupResource;
 			GroupEvent event = new GroupEvent(group.getType(), group.getId() == null ? EventAction.CREATE : EventAction.SAVE, group);
-			if (group.getId() == null || !groupCache.containsKey(group.getId())) {
+			if (creating) {
 				// 添加分组
 				if (group.getId() == null) {
 					group.setId(UUID.randomUUID().toString().replace("-", ""));
@@ -312,7 +335,6 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 				// 创建文件夹
 				groupResource.mkdir();
 			} else {
-				Group oldGroup = groupCache.get(group.getId());
 				if (storage.requirePath() && !Objects.equals(oldGroup.getPath(), group.getPath())) {
 					TreeNode<Group> treeNode = tree(group.getType());
 					String oldPath = oldGroup.getPath();
@@ -404,10 +426,18 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 		newGroup.setOptions(srcGroup.getOptions());
 		newGroup.setPaths(srcGroup.getPaths());
 		newGroup.setProperties(srcGroup.getProperties());
+		if (Constants.ROOT_ID.equals(groupId)) {
+			newGroup.setProjectCode(srcGroup.getProjectCode());
+		} else {
+			// 禁止跨项目复制分组
+			isTrue(Objects.equals(StringUtils.trimToEmpty(srcGroup.getProjectCode()), StringUtils.trimToEmpty(group.getProjectCode())), PROJECT_GROUP_CONFLICT);
+			newGroup.setProjectCode(group.getProjectCode());
+		}
 		saveGroup(newGroup);
 		listFiles(src).stream()
 				.map(MagicEntity::copy)
 				.peek(it -> it.setGroupId(newGroup.getId()))
+				.peek(it -> it.setProjectCode(newGroup.getProjectCode()))
 				.peek(it -> it.setId(null))
 				.forEach(this::saveFile);
 		return newGroup.getId();
@@ -422,7 +452,17 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 	private boolean moveGroup(Group src, String target) {
 		isTrue(!root.readonly(), IS_READ_ONLY);
 		MagicResourceStorage<?> storage = storages.get(src.getType());
-		Resource targetResource = Constants.ROOT_ID.equals(target) ? this.root.getDirectory(storage.folder()) : groupMappings.get(target);
+		Resource targetResource;
+		if (Constants.ROOT_ID.equals(target)) {
+			targetResource = getGroupBaseResource(storage.folder(), src.getProjectCode());
+			targetResource.mkdir();
+		} else {
+			Group targetGroup = groupCache.get(target);
+			notNull(targetGroup, GROUP_NOT_FOUND);
+			// 禁止跨项目移动分组
+			isTrue(Objects.equals(StringUtils.trimToEmpty(src.getProjectCode()), StringUtils.trimToEmpty(targetGroup.getProjectCode())), PROJECT_GROUP_CONFLICT);
+			targetResource = groupMappings.get(target);
+		}
 		// 校验分组名称是否有冲突
 		isTrue(!targetResource.getDirectory(src.getName()).exists(), MOVE_NAME_CONFLICT);
 		targetResource = targetResource.getDirectory(src.getName());
@@ -478,8 +518,14 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 		isTrue(!root.readonly(), IS_READ_ONLY);
 		// 判断是否被锁定
 		isTrue(!Constants.LOCK.equals(entity.getLock()), RESOURCE_LOCKED);
+		// 禁止跨项目移动文件
+		Group oldGroup = groupCache.get(entity.getGroupId());
+		if (oldGroup != null) {
+			isTrue(Objects.equals(StringUtils.trimToEmpty(oldGroup.getProjectCode()), StringUtils.trimToEmpty(group.getProjectCode())), PROJECT_GROUP_CONFLICT);
+		}
 		// 设置新的分组ID
 		entity.setGroupId(group.getId());
+		entity.setProjectCode(StringUtils.trimToEmpty(group.getProjectCode()));
 		MagicResourceStorage<?> storage = storages.get(group.getType());
 		// 计算mappingKey
 		String newMappingKey = storage.buildKey(entity);
@@ -557,6 +603,14 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 		return groupMappings.get(id);
 	}
 
+	private Resource getGroupBaseResource(String type, String projectCode) {
+		Resource base = root.getDirectory(type);
+		if (StringUtils.isNotBlank(projectCode)) {
+			base = base.getDirectory("__projects__").getDirectory(projectCode);
+		}
+		return base;
+	}
+
 	@Override
 	public <T extends MagicEntity> boolean saveFile(T entity) {
 		isTrue(!root.readonly(), IS_READ_ONLY);
@@ -577,6 +631,11 @@ public class DefaultMagicResourceService implements MagicResourceService, JsonCo
 			} else {
 				// 读取分组信息
 				Group group = groupCache.get(entity.getGroupId());
+				notNull(group, GROUP_NOT_FOUND);
+				// 项目分组内的资源沿用分组所属项目
+				if (StringUtils.isNotBlank(group.getProjectCode())) {
+					entity.setProjectCode(StringUtils.trimToEmpty(group.getProjectCode()));
+				}
 				storage = (MagicResourceStorage<T>) this.storages.get(group.getType());
 			}
 			notNull(storage, RESOURCE_TYPE_NOT_FOUND);
