@@ -96,7 +96,7 @@ dbapi:
     metadata-refresh-days: 0 #元数据定时刷新天数，<=0不自动刷新
   #MCP服务
   mcp:
-    enable: false #MCP总开关（默认关闭）
+    enable: true #MCP总开关（默认关闭）
     path: /mcp #default项目MCP端点路径（项目下为 {basePath}/mcp）
     server-name: dbapi
     # server-version: #默认取dbapi当前版本
