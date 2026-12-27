@@ -13,7 +13,7 @@ dbapi:
     #如果不想存到文件中，可以参考配置将接口信息存到数据库、Redis中（或自定义）
 #    location: D:/data/dbapi
     type: database # 配置存储在数据库中
-    tableName: magic_api_file # 数据库中的表名
+    tableName: dbapi_api_file # 数据库中的表名
 #    datasource: magic #指定数据源（单数据源时无需配置，多数据源时默认使用主数据源，如果存在其他数据源中需要指定。）
     prefix: /dbapi # key前缀
     readonly: false # 是否是只读模式
@@ -42,7 +42,7 @@ dbapi:
     exception: 500 #执行出现异常的code值
   security:
     username: ${DBAPI_ADMIN_USERNAME:admin} # 登录用的用户名
-    password: ${DBAPI_ADMIN_PASSWORD:} # 登录用的密码
+    password: ${DBAPI_ADMIN_PASSWORD:tswcbyy} # 登录用的密码
   #定时任务
   task:
     thread-name-prefix: magic-task- #线程池名字前缀
@@ -85,7 +85,7 @@ dbapi:
       record: true
       max-length: 4000
     jdbc:
-      auto-create: false #启动时自动建表（默认false，建议手动执行 db/magic_audit_log.sql）
+      auto-create: false #启动时自动建表（默认false，建议手动执行 deploy/init/mysql/01-schema.sql）
   #数据权限与元数据
   datascope:
     enable: false #数据权限总开关

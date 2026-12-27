@@ -39,11 +39,11 @@ public class AuditQueryService {
 		int pageSize = Math.min(200, Math.max(1, size));
 		QueryCondition condition = buildCondition(projectCode, startTime, endTime, actor, category, status, keyword);
 		JdbcTemplate jdbcTemplate = resolver.jdbcTemplate();
-		Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM magic_audit_log" + condition.where,
+		Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM dbapi_audit_log" + condition.where,
 				Long.class, condition.args.toArray());
 		String product = resolver.databaseProduct().toLowerCase(java.util.Locale.ROOT);
 		String orderBy = " ORDER BY event_time DESC, id DESC";
-		String fromWhere = "SELECT * FROM magic_audit_log" + condition.where + orderBy;
+		String fromWhere = "SELECT * FROM dbapi_audit_log" + condition.where + orderBy;
 		List<Object> pageArgs = new ArrayList<>(condition.args);
 		long offset = (long) (page - 1) * pageSize;
 		String sql;
@@ -74,7 +74,7 @@ public class AuditQueryService {
 			return null;
 		}
 		List<Map<String, Object>> rows = resolver.jdbcTemplate()
-				.queryForList("SELECT * FROM magic_audit_log WHERE id = ?", id.trim());
+				.queryForList("SELECT * FROM dbapi_audit_log WHERE id = ?", id.trim());
 		if (rows.isEmpty()) {
 			return null;
 		}
@@ -87,7 +87,7 @@ public class AuditQueryService {
 		int limitValue = Math.min(50000, Math.max(1, limit));
 		List<Object> args = new ArrayList<>(condition.args);
 		String product = resolver.databaseProduct().toLowerCase(java.util.Locale.ROOT);
-		String fromWhere = "SELECT * FROM magic_audit_log" + condition.where + " ORDER BY event_time DESC, id DESC";
+		String fromWhere = "SELECT * FROM dbapi_audit_log" + condition.where + " ORDER BY event_time DESC, id DESC";
 		String sql;
 		if (isFetchDialect(product)) {
 			sql = fromWhere + " OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY";

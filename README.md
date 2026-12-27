@@ -87,7 +87,7 @@ mvn -DskipTests -Dexec.skip=true clean install
 
 - 架构与扩展说明见 `docs/架构与扩展指南.md`
 - 平台扩展与信创改造方案见 `docs/信创改造与平台扩展方案.md`
-- 数据库表结构见 `db/README.md`
+- 数据库表结构见 `deploy/init/mysql/01-schema.sql`
 
 ## 许可证与致谢
 

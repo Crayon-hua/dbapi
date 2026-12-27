@@ -1,63 +1,87 @@
 package com.smartj.dbapi.project.service;
 
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import com.smartj.dbapi.core.config.JsonCodeConstants;
+import com.smartj.dbapi.core.event.EventAction;
+import com.smartj.dbapi.core.event.FileEvent;
+import com.smartj.dbapi.core.exception.InvalidArgumentException;
 import com.smartj.dbapi.core.model.Group;
 import com.smartj.dbapi.core.model.JsonCode;
 import com.smartj.dbapi.core.model.MagicEntity;
 import com.smartj.dbapi.core.model.TreeNode;
+import com.smartj.dbapi.core.resource.Resource;
 import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.project.model.ProjectInfo;
 import com.smartj.dbapi.project.model.ProjectResponseConfig;
 import com.smartj.dbapi.project.model.ProjectResponsePreviewRequest;
+import com.smartj.dbapi.utils.JsonUtils;
+import com.smartj.dbapi.utils.WebUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
- * 项目管理服务
+ * 项目管理服务（持久化到 dbapi_project 表）
  */
 public class ProjectService implements JsonCodeConstants {
 
+	public static final String EVENT_TYPE = "project";
+
 	private static final String GROUP_ID = "project:0";
 
-	private final MagicResourceService magicResourceService;
+	private static final Pattern PATH_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]+$");
+
+	private static final Pattern BASE_PATH_PATTERN = Pattern.compile("^/[a-zA-Z0-9_\\-/]+$");
+
+	private static final Logger logger = LoggerFactory.getLogger(ProjectService.class);
+
+	private final ProjectInfoRepository repository;
+
+	private final ObjectProvider<MagicResourceService> magicResourceServiceProvider;
+
+	private final ApplicationEventPublisher publisher;
+
+	private final String basePathPrefix;
 
 	private final ProjectResponseEvaluator evaluator = new ProjectResponseEvaluator();
 
 	private final ProjectExpressionCache expressionCache = new ProjectExpressionCache();
 
-	public ProjectService(MagicResourceService magicResourceService) {
-		this.magicResourceService = magicResourceService;
+	public ProjectService(ProjectInfoRepository repository,
+						  ObjectProvider<MagicResourceService> magicResourceServiceProvider,
+						  ApplicationEventPublisher publisher,
+						  String basePathPrefix) {
+		this.repository = repository;
+		this.magicResourceServiceProvider = magicResourceServiceProvider;
+		this.publisher = publisher;
+		this.basePathPrefix = StringUtils.defaultIfBlank(basePathPrefix, "/p");
 	}
 
 	public List<ProjectInfo> list() {
-		return magicResourceService.<ProjectInfo>listFiles(GROUP_ID).stream()
-				.map(ProjectInfo.class::cast)
-				.sorted(Comparator.comparing(it -> StringUtils.defaultString(it.getName())))
-				.toList();
+		return repository.list();
 	}
 
 	public ProjectInfo find(String id, String code) {
-		ProjectInfo info = null;
 		if (StringUtils.isNotBlank(id)) {
-			MagicEntity entity = magicResourceService.file(id);
-			if (entity instanceof ProjectInfo) {
-				info = (ProjectInfo) entity;
+			ProjectInfo info = repository.findById(id);
+			if (info != null) {
+				return info;
 			}
 		}
-		if (info == null && StringUtils.isNotBlank(code)) {
-			info = magicResourceService.<ProjectInfo>listFiles(GROUP_ID).stream()
-					.filter(it -> Objects.equals(StringUtils.trimToEmpty(it.getPath()), StringUtils.trim(code)))
-					.findFirst()
-					.orElse(null);
+		if (StringUtils.isNotBlank(code)) {
+			return repository.findByPath(code);
 		}
-		return info;
+		return null;
 	}
 
 	public ProjectInfo detail(String id, String code) {
@@ -68,30 +92,36 @@ public class ProjectService implements JsonCodeConstants {
 
 	public ProjectInfo save(ProjectInfo project) {
 		notNull(project, new JsonCode(-1, "项目信息不能为空"));
-		String previousCode = null;
-		if (project.getId() != null) {
-			MagicEntity existing = magicResourceService.file(project.getId());
-			if (existing == null) {
-				throw new com.smartj.dbapi.core.exception.InvalidArgumentException(new JsonCode(-1, "项目不存在"));
+		ProjectInfo existing = StringUtils.isBlank(project.getId()) ? null : repository.findById(project.getId());
+		if (StringUtils.isNotBlank(project.getId()) && existing == null) {
+			throw new InvalidArgumentException(new JsonCode(-1, "项目不存在"));
+		}
+		boolean creating = existing == null;
+		String previousCode = existing == null ? null : StringUtils.trimToEmpty(existing.getPath());
+		validate(project, existing);
+		if (creating) {
+			if (StringUtils.isBlank(project.getId())) {
+				project.setId(UUID.randomUUID().toString().replace("-", ""));
 			}
-			if (!(existing instanceof ProjectInfo)) {
-				throw new com.smartj.dbapi.core.exception.InvalidArgumentException(new JsonCode(-1, "资源类型不匹配，禁止跨类型覆盖"));
-			}
-			previousCode = StringUtils.trimToEmpty(((ProjectInfo) existing).getPath());
+			project.setCreateTime(System.currentTimeMillis());
+			project.setCreateBy(WebUtils.currentUserName());
+			project.setUpdateTime(null);
+			project.setUpdateBy(null);
+			isTrue(repository.insert(project), new JsonCode(-1, "保存失败"));
+		} else {
+			project.setCreateTime(existing.getCreateTime());
+			project.setCreateBy(existing.getCreateBy());
+			project.setUpdateTime(System.currentTimeMillis());
+			project.setUpdateBy(WebUtils.currentUserName());
+			isTrue(repository.update(project), new JsonCode(-1, "保存失败"));
 		}
-		if (StringUtils.isBlank(project.getGroupId())) {
-			project.setGroupId(GROUP_ID);
-		}
-		if (project.getStatus() == null) {
-			project.setStatus(1);
-		}
-		boolean saved = magicResourceService.saveFile(project);
-		isTrue(saved, new JsonCode(-1, "保存失败"));
+		project.setGroupId(GROUP_ID);
 		String currentCode = StringUtils.trimToEmpty(project.getPath());
 		if (previousCode != null && !previousCode.equals(currentCode)) {
 			expressionCache.invalidate(previousCode);
 		}
 		expressionCache.invalidate(currentCode);
+		publisher.publishEvent(new FileEvent(EVENT_TYPE, creating ? EventAction.CREATE : EventAction.SAVE, project));
 		return project;
 	}
 
@@ -108,21 +138,172 @@ public class ProjectService implements JsonCodeConstants {
 			}
 		}
 		isTrue(referenced.isEmpty(), new JsonCode(-1, "项目[" + project.getName() + "]下存在资源[" + String.join(",", referenced) + "]，无法删除"));
-		boolean deleted = magicResourceService.delete(project.getId());
+		boolean deleted = repository.delete(project.getId());
 		if (deleted) {
-			expressionCache.invalidate(projectCode);
+			if (StringUtils.isNotBlank(projectCode)) {
+				expressionCache.invalidate(projectCode);
+			}
+			publisher.publishEvent(new FileEvent(EVENT_TYPE, EventAction.DELETE, project));
 		}
 		return deleted;
 	}
 
+	/**
+	 * 将旧版本保存在资源存储 project/ 目录下的项目信息迁移到 dbapi_project 表。
+	 */
+	public void migrateLegacyProjects() {
+		MagicResourceService resourceService = magicResourceServiceProvider.getIfAvailable();
+		if (resourceService == null) {
+			return;
+		}
+		try {
+			Resource legacy = resourceService.getResource().getDirectory(EVENT_TYPE);
+			List<Resource> files = legacy.files(".json");
+			if (files.isEmpty()) {
+				return;
+			}
+			int migrated = 0;
+			for (Resource file : files) {
+				try {
+					ProjectInfo info = JsonUtils.readValue(file.read(), ProjectInfo.class);
+					if (info == null || StringUtils.isBlank(info.getPath())) {
+						continue;
+					}
+					String path = info.getPath().trim();
+					ProjectInfo existing = StringUtils.isNotBlank(info.getId()) ? repository.findById(info.getId()) : null;
+					if (existing == null) {
+						existing = repository.findByPath(path);
+					}
+					if (existing == null) {
+						if (StringUtils.isBlank(info.getName())) {
+							info.setName(path);
+						}
+						if (StringUtils.isBlank(info.getId())) {
+							info.setId(UUID.randomUUID().toString().replace("-", ""));
+						}
+						info.setPath(path);
+						info.setBasePath(ProjectInfo.normalizeBasePath(info.getBasePath(), path, basePathPrefix));
+						if (info.getStatus() == null) {
+							info.setStatus(1);
+						}
+						if (info.getCreateTime() == null) {
+							info.setCreateTime(System.currentTimeMillis());
+						}
+						if (info.getDataSourceKeys() == null) {
+							info.setDataSourceKeys(new ArrayList<>());
+						}
+						info.setGroupId(GROUP_ID);
+						if (repository.insert(info)) {
+							migrated++;
+						}
+					}
+					file.delete();
+				} catch (Exception e) {
+					logger.warn("迁移旧项目数据[{}]失败：{}", file.name(), e.getMessage());
+				}
+			}
+			if (migrated > 0) {
+				logger.info("已将 {} 个旧项目从资源存储迁移到 dbapi_project 表", migrated);
+			}
+		} catch (Exception e) {
+			logger.warn("检查旧项目数据失败：{}", e.getMessage());
+		}
+	}
+
+	private void validate(ProjectInfo entity, ProjectInfo existing) {
+		String name = StringUtils.trimToEmpty(entity.getName());
+		notBlank(name, NAME_REQUIRED);
+		isTrue(name.length() <= 128, new JsonCode(-1, "项目名称长度不能超过128个字符"));
+		entity.setName(name);
+		String path = StringUtils.trimToEmpty(entity.getPath());
+		notBlank(path, new JsonCode(-1, "项目编码不能为空"));
+		isTrue(PATH_PATTERN.matcher(path).matches(), new JsonCode(-1, "项目编码只允许字母、数字、下划线和短横线"));
+		isTrue(path.length() <= 64, new JsonCode(-1, "项目编码长度不能超过64个字符"));
+		entity.setPath(path);
+		if (existing != null) {
+			isTrue(Objects.equals(StringUtils.trimToEmpty(existing.getPath()), path), new JsonCode(-1, "项目编码创建后不允许修改"));
+		}
+		List<ProjectInfo> projects = repository.list();
+		boolean pathUnique = projects.stream()
+				.filter(it -> existing == null || !Objects.equals(it.getId(), existing.getId()))
+				.noneMatch(it -> path.equals(StringUtils.trimToEmpty(it.getPath())));
+		isTrue(pathUnique, new JsonCode(-1, "项目编码已被使用，请更换后在试"));
+		boolean nameUnique = projects.stream()
+				.filter(it -> existing == null || !Objects.equals(it.getId(), existing.getId()))
+				.noneMatch(it -> name.equals(StringUtils.trimToEmpty(it.getName())));
+		isTrue(nameUnique, new JsonCode(-1, "项目名称已被使用，请更换后在试"));
+
+		String basePath = ProjectInfo.normalizeBasePath(entity.getBasePath(), path, basePathPrefix);
+		isTrue(StringUtils.isNotBlank(basePath) && basePath.length() > 1, new JsonCode(-1, "路由前缀不能为空"));
+		isTrue(BASE_PATH_PATTERN.matcher(basePath).matches(), new JsonCode(-1, "路由前缀只允许字母、数字、下划线、短横线和斜杠"));
+		isTrue(basePath.length() <= 255, new JsonCode(-1, "路由前缀长度不能超过255个字符"));
+		for (String segment : basePath.split("/")) {
+			isTrue(!".".equals(segment) && !"..".equals(segment), new JsonCode(-1, "路由前缀不合法"));
+		}
+		final String normalizedBasePath = basePath;
+		boolean basePathConflict = projects.stream()
+				.filter(it -> existing == null || !Objects.equals(it.getId(), existing.getId()))
+				.map(ProjectInfo::getBasePath)
+				.filter(StringUtils::isNotBlank)
+				.anyMatch(other -> other.equals(normalizedBasePath)
+						|| other.startsWith(normalizedBasePath + "/")
+						|| normalizedBasePath.startsWith(other + "/"));
+		isTrue(!basePathConflict, new JsonCode(-1, "路由前缀与已有项目冲突，请更换后在试"));
+		entity.setBasePath(normalizedBasePath);
+		if (entity.getStatus() == null) {
+			entity.setStatus(1);
+		}
+		List<String> keys = entity.getDataSourceKeys();
+		if (keys == null) {
+			entity.setDataSourceKeys(new ArrayList<>());
+		} else {
+			LinkedHashSet<String> cleaned = new LinkedHashSet<>();
+			for (String key : keys) {
+				if (StringUtils.isNotBlank(key)) {
+					cleaned.add(key.trim());
+				}
+			}
+			entity.setDataSourceKeys(new ArrayList<>(cleaned));
+		}
+		if (entity.getDefaultDataSourceKey() != null) {
+			String defaultKey = entity.getDefaultDataSourceKey().trim();
+			isTrue(defaultKey.length() <= 128, new JsonCode(-1, "默认数据源 key 长度不能超过128个字符"));
+			entity.setDefaultDataSourceKey(defaultKey);
+		}
+		isTrue(entity.getDescription() == null || entity.getDescription().length() <= 1024, new JsonCode(-1, "备注长度不能超过1024个字符"));
+		validateResponseConfig(entity.getResponseConfig());
+	}
+
+	private void validateResponseConfig(ProjectResponseConfig config) {
+		if (config == null) {
+			return;
+		}
+		String rawMode = StringUtils.defaultIfBlank(config.getMode(), ProjectResponseEvaluator.MODE_BUILTIN).trim().toLowerCase();
+		isTrue(ProjectResponseEvaluator.isSupportedMode(rawMode), new JsonCode(-1, "响应格式模式仅支持 builtin/template/script"));
+		config.setMode(rawMode);
+		if (ProjectResponseEvaluator.MODE_TEMPLATE.equals(rawMode)) {
+			isTrue(config.getTemplate() != null && !config.getTemplate().isEmpty(), new JsonCode(-1, "模板模式必须配置字段映射"));
+			config.getTemplate().keySet().forEach(key -> notBlank(key, new JsonCode(-1, "模板字段名不能为空")));
+		} else if (ProjectResponseEvaluator.MODE_SCRIPT.equals(rawMode)) {
+			notBlank(config.getScript(), new JsonCode(-1, "脚本模式必须填写表达式"));
+		}
+		if (config.getPage() != null) {
+			config.getPage().keySet().forEach(key -> notBlank(key, new JsonCode(-1, "分页映射字段名不能为空")));
+		}
+	}
+
 	private List<MagicEntity> allResources() {
 		List<MagicEntity> result = new ArrayList<>();
+		MagicResourceService magicResourceService = magicResourceServiceProvider.getIfAvailable();
+		if (magicResourceService == null) {
+			return result;
+		}
 		Map<String, TreeNode<Group>> tree = magicResourceService.tree();
 		if (tree == null) {
 			return result;
 		}
 		for (Map.Entry<String, TreeNode<Group>> entry : tree.entrySet()) {
-			if ("project".equals(entry.getKey()) || entry.getValue() == null) {
+			if (EVENT_TYPE.equals(entry.getKey()) || entry.getValue() == null) {
 				continue;
 			}
 			for (Group group : entry.getValue().flat()) {
@@ -215,11 +396,6 @@ public class ProjectService implements JsonCodeConstants {
 		defaultPage.put("total", "data.total");
 		defaultPage.put("rows", "data.list");
 		result.put("defaultPageMapping", defaultPage);
-		Map<String, String> defaultScript = new LinkedHashMap<>();
-		defaultScript.put("code", "code");
-		defaultScript.put("message", "message");
-		defaultScript.put("data", "data");
-		defaultScript.put("timestamp", "timestamp");
 		result.put("defaultScript", "{\n  code: code,\n  message: message,\n  data: data,\n  timestamp: timestamp\n}");
 		result.put("sample", sampleData(false));
 		result.put("pageSample", sampleData(true));

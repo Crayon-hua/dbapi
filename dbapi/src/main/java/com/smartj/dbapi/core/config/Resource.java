@@ -30,7 +30,7 @@ public class Resource {
 	/**
 	 * 使用数据库存储时的表名
 	 */
-	private String tableName = "magic_api_file";
+	private String tableName = "dbapi_api_file";
 
 	/**
 	 * 使用数据库存储时使用的数据源

@@ -8,7 +8,7 @@
 |------|------|
 | `Dockerfile` | 多阶段构建：Maven 编译后端与插件前端资源，JRE 21 运行 |
 | `docker-compose.yml` | dbapi + MySQL 编排，自动初始化数据库表 |
-| `init/01-schema.sql` | 资源存储表与备份表建表语句 |
+| `init/mysql/01-schema.sql` | 完整建表脚本（MySQL / MariaDB）：资源存储表、项目信息表、历史版本备份表与审计日志表（含索引） |
 | `.env.example` | 环境变量模板 |
 
 ## 快速启动
@@ -40,7 +40,7 @@ docker compose logs -f mysql
 - `mysql-data`：MySQL 数据目录
 - `dbapi-data`：容器内 `/home/dbapi/.dbapi`，用于存放动态数据源驱动与插件
 
-MySQL 首次初始化时会依次执行 `init/01-schema.sql` 与 `../db/magic_audit_log.sql`。如需重置数据库，执行：
+MySQL 首次初始化时会执行 `init/mysql/01-schema.sql`，其中已包含资源存储表、项目信息表、历史版本备份表、审计日志表及索引。如需重置数据库，执行：
 
 ```bash
 docker compose down -v
@@ -76,5 +76,5 @@ docker compose up -d --build dbapi
 ## 说明
 
 - 镜像内以非 root 用户 `dbapi`（uid 1000）运行。
-- 应用默认使用数据库存储资源（`dbapi.resource.type=database`），表名为 `magic_api_file`。
+- 应用默认使用数据库存储资源（`dbapi.resource.type=database`），表名为 `dbapi_api_file`；项目信息单独存储在 `dbapi_project` 表。
 - 如需使用文件存储或外部数据库，可自行覆盖 `application.yml` 或通过环境变量调整 `dbapi.*` 配置。

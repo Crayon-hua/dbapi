@@ -10,11 +10,11 @@ import org.springframework.context.event.EventListener;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import com.smartj.dbapi.core.context.ProjectProvider;
 import com.smartj.dbapi.core.event.EventAction;
 import com.smartj.dbapi.core.event.FileEvent;
 import com.smartj.dbapi.core.event.GroupEvent;
 import com.smartj.dbapi.core.model.MagicEntity;
-import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.ext.context.ProjectContext;
 import com.smartj.dbapi.mcp.config.MagicMcpConfig;
 import com.smartj.dbapi.utils.Mapping;
@@ -30,15 +30,13 @@ public class McpEndpointRegistrar implements SmartInitializingSingleton {
 
 	private static final String DEFAULT_KEY = "";
 
-	private static final String PROJECT_GROUP_ID = "project:0";
-
 	private final MagicMcpConfig config;
 
 	private final McpJsonRpcHandler handler;
 
 	private final ObjectProvider<RequestMappingHandlerMapping> mappingProvider;
 
-	private final ObjectProvider<MagicResourceService> resourceServiceProvider;
+	private final ObjectProvider<ProjectProvider> projectProviderProvider;
 
 	private final Map<String, EndpointRegistration> registrations = new ConcurrentHashMap<>();
 
@@ -50,11 +48,11 @@ public class McpEndpointRegistrar implements SmartInitializingSingleton {
 
 	public McpEndpointRegistrar(MagicMcpConfig config, McpJsonRpcHandler handler,
 								ObjectProvider<RequestMappingHandlerMapping> mappingProvider,
-								ObjectProvider<MagicResourceService> resourceServiceProvider) {
+								ObjectProvider<ProjectProvider> projectProviderProvider) {
 		this.config = config;
 		this.handler = handler;
 		this.mappingProvider = mappingProvider;
-		this.resourceServiceProvider = resourceServiceProvider;
+		this.projectProviderProvider = projectProviderProvider;
 	}
 
 	@Override
@@ -122,25 +120,18 @@ public class McpEndpointRegistrar implements SmartInitializingSingleton {
 	}
 
 	private void registerAllProjects() {
-		MagicResourceService resourceService = resourceServiceProvider.getIfAvailable();
-		if (resourceService == null) {
+		ProjectProvider projectProvider = projectProviderProvider.getIfAvailable();
+		if (projectProvider == null) {
 			return;
 		}
 		try {
-			for (MagicEntity entity : resourceService.<MagicEntity>listFiles(PROJECT_GROUP_ID)) {
-				if (entity instanceof ProjectContext) {
-					ProjectContext project = (ProjectContext) entity;
-					if (project.isEnabled()) {
-						registerProject(project);
-					}
+			for (ProjectContext project : projectProvider.getProjects()) {
+				if (project != null && project.isEnabled()) {
+					registerProject(project);
 				}
 			}
 		} catch (Exception e) {
-			if (StringUtils.contains(e.getMessage(), "找不到分组信息")) {
-				logger.info("未读取到项目分组，跳过项目级MCP端点注册");
-			} else {
-				logger.warn("读取项目列表注册MCP端点失败", e);
-			}
+			logger.warn("读取项目列表注册MCP端点失败", e);
 		}
 	}
 

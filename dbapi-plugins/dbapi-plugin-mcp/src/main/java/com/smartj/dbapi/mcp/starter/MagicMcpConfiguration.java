@@ -11,6 +11,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import com.smartj.dbapi.core.config.MagicAPIProperties;
 import com.smartj.dbapi.core.config.MagicConfiguration;
 import com.smartj.dbapi.core.config.MagicPluginConfiguration;
+import com.smartj.dbapi.core.context.ProjectProvider;
 import com.smartj.dbapi.core.model.Plugin;
 import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.core.service.impl.RequestMagicDynamicRegistry;
@@ -60,8 +61,8 @@ public class MagicMcpConfiguration implements MagicPluginConfiguration {
 	@ConditionalOnProperty(prefix = "dbapi.mcp", name = "enable", havingValue = "true")
 	public McpEndpointRegistrar mcpEndpointRegistrar(McpJsonRpcHandler handler,
 													 ObjectProvider<RequestMappingHandlerMapping> mappingProvider,
-													 ObjectProvider<MagicResourceService> resourceServiceProvider) {
-		return new McpEndpointRegistrar(config, handler, mappingProvider, resourceServiceProvider);
+													 ObjectProvider<ProjectProvider> projectProviderProvider) {
+		return new McpEndpointRegistrar(config, handler, mappingProvider, projectProviderProvider);
 	}
 
 	@Override

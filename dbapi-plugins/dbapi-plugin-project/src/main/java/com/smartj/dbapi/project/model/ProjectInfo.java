@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 项目资源（project/ 目录）
+ * 项目信息（持久化到 dbapi_project 表）
  */
 public class ProjectInfo extends MagicEntity implements ProjectContext {
 

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -15,11 +16,14 @@ import com.smartj.dbapi.core.model.Plugin;
 import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.core.service.impl.RequestMagicDynamicRegistry;
 import com.smartj.dbapi.core.web.MagicControllerRegister;
-import com.smartj.dbapi.project.service.ProjectInfoMagicResourceStorage;
+import com.smartj.dbapi.datasource.model.MagicDynamicDataSource;
+import com.smartj.dbapi.project.service.ProjectInfoRepository;
 import com.smartj.dbapi.project.service.ProjectMagicDynamicRegistry;
 import com.smartj.dbapi.project.service.ProjectResultProvider;
 import com.smartj.dbapi.project.service.ProjectService;
 import com.smartj.dbapi.project.web.MagicProjectController;
+
+import javax.sql.DataSource;
 
 @Configuration
 @EnableConfigurationProperties(MagicProjectConfig.class)
@@ -40,15 +44,17 @@ public class MagicProjectConfiguration implements MagicPluginConfiguration {
 
 	@Bean
 	@ConditionalOnMissingBean
-	public ProjectInfoMagicResourceStorage projectInfoMagicResourceStorage() {
-		return new ProjectInfoMagicResourceStorage(config.getBasePathPrefix());
+	public ProjectInfoRepository projectInfoRepository(ObjectProvider<DataSource> dataSourceProvider,
+													   ObjectProvider<MagicDynamicDataSource> dynamicDataSourceProvider,
+													   ObjectProvider<MagicAPIProperties> propertiesProvider) {
+		return new ProjectInfoRepository(dataSourceProvider, dynamicDataSourceProvider, propertiesProvider);
 	}
 
 	@Bean
 	@ConditionalOnMissingBean
-	public ProjectMagicDynamicRegistry projectMagicDynamicRegistry(ProjectInfoMagicResourceStorage projectInfoMagicResourceStorage,
-																 ObjectProvider<RequestMagicDynamicRegistry> requestRegistryProvider) {
-		return new ProjectMagicDynamicRegistry(projectInfoMagicResourceStorage, requestRegistryProvider);
+	public ProjectMagicDynamicRegistry projectMagicDynamicRegistry(ProjectService projectService,
+																   ObjectProvider<RequestMagicDynamicRegistry> requestRegistryProvider) {
+		return new ProjectMagicDynamicRegistry(projectService, requestRegistryProvider);
 	}
 
 	@Bean
@@ -61,8 +67,10 @@ public class MagicProjectConfiguration implements MagicPluginConfiguration {
 
 	@Bean
 	@ConditionalOnMissingBean
-	public ProjectService projectService(MagicResourceService magicResourceService) {
-		return new ProjectService(magicResourceService);
+	public ProjectService projectService(ProjectInfoRepository projectInfoRepository,
+										 ObjectProvider<MagicResourceService> magicResourceServiceProvider,
+										 ApplicationEventPublisher publisher) {
+		return new ProjectService(projectInfoRepository, magicResourceServiceProvider, publisher, config.getBasePathPrefix());
 	}
 
 	@Override

@@ -22,19 +22,19 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 默认数据库审计 Sink，写入 magic_audit_log 表。
+ * 默认数据库审计 Sink，写入 dbapi_audit_log 表。
  */
 public class JdbcAuditSink implements AuditSink {
 
 	private static final Logger logger = LoggerFactory.getLogger(JdbcAuditSink.class);
 
-	private static final String INSERT_SQL = "INSERT INTO magic_audit_log ("
+	private static final String INSERT_SQL = "INSERT INTO dbapi_audit_log ("
 			+ "id, trace_id, project_code, category, operation, actor_id, actor_name, client_ip, source, method, path, "
 			+ "api_id, api_name, datasource_key, sql_text, sql_fingerprint, tables, params_json, affected_rows, duration_ms, "
 			+ "status, error_message, detail_json, event_time, prev_hash, event_hash"
 			+ ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
 
-	private static final String CREATE_TABLE_SQL = "CREATE TABLE IF NOT EXISTS magic_audit_log ("
+	private static final String CREATE_TABLE_SQL = "CREATE TABLE IF NOT EXISTS dbapi_audit_log ("
 			+ "id varchar(64) NOT NULL,"
 			+ "trace_id varchar(64) DEFAULT NULL,"
 			+ "project_code varchar(64) DEFAULT NULL,"
@@ -64,10 +64,10 @@ public class JdbcAuditSink implements AuditSink {
 			+ "PRIMARY KEY (id))";
 
 	private static final List<String> INDEX_SQLS = Arrays.asList(
-			"CREATE INDEX idx_audit_time ON magic_audit_log(event_time)",
-			"CREATE INDEX idx_audit_project ON magic_audit_log(project_code, event_time)",
-			"CREATE INDEX idx_audit_actor ON magic_audit_log(actor_id, event_time)",
-			"CREATE INDEX idx_audit_api ON magic_audit_log(api_id, event_time)");
+			"CREATE INDEX idx_audit_time ON dbapi_audit_log(event_time)",
+			"CREATE INDEX idx_audit_project ON dbapi_audit_log(project_code, event_time)",
+			"CREATE INDEX idx_audit_actor ON dbapi_audit_log(actor_id, event_time)",
+			"CREATE INDEX idx_audit_api ON dbapi_audit_log(api_id, event_time)");
 
 	private final MagicAuditConfig config;
 
@@ -130,7 +130,7 @@ public class JdbcAuditSink implements AuditSink {
 		try {
 			return resolver.jdbcTemplate().query(connection -> {
 				PreparedStatement ps = connection.prepareStatement(
-						"SELECT event_hash FROM magic_audit_log WHERE event_hash IS NOT NULL ORDER BY event_time DESC, id DESC");
+						"SELECT event_hash FROM dbapi_audit_log WHERE event_hash IS NOT NULL ORDER BY event_time DESC, id DESC");
 				ps.setMaxRows(1);
 				return ps;
 			}, rs -> rs.next() ? rs.getString(1) : null);
@@ -160,7 +160,7 @@ public class JdbcAuditSink implements AuditSink {
 			} catch (Exception e) {
 				tableChecked.set(false);
 				retryAt.set(System.currentTimeMillis() + RETRY_INTERVAL_MS);
-				logger.warn("自动创建审计表 magic_audit_log 失败：{}", e.getMessage());
+				logger.warn("自动创建审计表 dbapi_audit_log 失败：{}", e.getMessage());
 			}
 		}
 	}
@@ -218,7 +218,7 @@ public class JdbcAuditSink implements AuditSink {
 			}
 			long cutoff = System.currentTimeMillis() - retainDays * 86400000L;
 			JdbcTemplate jdbcTemplate = resolver.jdbcTemplate();
-			int count = jdbcTemplate.update("DELETE FROM magic_audit_log WHERE event_time < ?", cutoff);
+			int count = jdbcTemplate.update("DELETE FROM dbapi_audit_log WHERE event_time < ?", cutoff);
 			if (count > 0) {
 				logger.info("已清理过期审计日志{}条", count);
 			}

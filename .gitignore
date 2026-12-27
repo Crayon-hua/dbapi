@@ -1,6 +1,8 @@
 target
 node_modules
 dist
+.env
+.env.local
 *.iml
 out/
 .idea
