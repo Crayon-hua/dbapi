@@ -2,17 +2,21 @@ package com.smartj.dbapi.springdoc.entity;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.ResponseBody;
 import com.smartj.dbapi.core.config.MagicConfiguration;
+import com.smartj.dbapi.core.context.ProjectProvider;
 import com.smartj.dbapi.core.model.*;
 import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.core.service.impl.RequestMagicDynamicRegistry;
+import com.smartj.dbapi.ext.context.ProjectContext;
 import com.smartj.dbapi.utils.JsonUtils;
 import com.smartj.dbapi.utils.PathUtils;
 import org.ssssssss.script.parsing.ast.literal.BooleanLiteral;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import static com.smartj.dbapi.core.config.Constants.*;
 
@@ -46,9 +50,15 @@ public class SwaggerProvider {
 	private final String prefix;
 	private final Map<String, Object> securityDefinitionMap;
 	private final Map<String, Object> securityMap;
+	private final ProjectProvider projectProvider;
 
 	public SwaggerProvider(RequestMagicDynamicRegistry requestMagicDynamicRegistry, MagicResourceService magicResourceService,
 						   String basePath, SwaggerEntity.Info info, boolean persistenceResponseBody, String prefix, Map<String, Object> securityDefinitionMap, Map<String, Object> securityMap) {
+		this(requestMagicDynamicRegistry, magicResourceService, basePath, info, persistenceResponseBody, prefix, securityDefinitionMap, securityMap, null);
+	}
+
+	public SwaggerProvider(RequestMagicDynamicRegistry requestMagicDynamicRegistry, MagicResourceService magicResourceService,
+						   String basePath, SwaggerEntity.Info info, boolean persistenceResponseBody, String prefix, Map<String, Object> securityDefinitionMap, Map<String, Object> securityMap, ProjectProvider projectProvider) {
 		this.requestMagicDynamicRegistry = requestMagicDynamicRegistry;
 		this.magicResourceService = magicResourceService;
 		this.basePath = basePath;
@@ -57,21 +67,43 @@ public class SwaggerProvider {
 		this.prefix = StringUtils.defaultIfBlank(prefix, "") + "/";
 		this.securityDefinitionMap = securityDefinitionMap;
 		this.securityMap = securityMap;
+		this.projectProvider = projectProvider;
 	}
 
 	@ResponseBody
 	public SwaggerEntity swaggerJson() {
+		return buildSwaggerJson(null);
+	}
+
+	@ResponseBody
+	public SwaggerEntity projectSwaggerJson(@PathVariable("projectCode") String projectCode) {
+		return buildSwaggerJson(StringUtils.trimToNull(projectCode));
+	}
+
+	private SwaggerEntity buildSwaggerJson(String projectCode) {
 		this.DEFINITION_MAP.clear();
 		List<ApiInfo> infos = requestMagicDynamicRegistry.mappings();
+		if (projectCode != null) {
+			infos = infos.stream()
+					.filter(it -> projectCode.equals(StringUtils.trimToEmpty(it.getProjectCode())))
+					.collect(Collectors.toList());
+		}
 		SwaggerEntity swaggerEntity = new SwaggerEntity();
-		swaggerEntity.setInfo(info);
+		SwaggerEntity.Info docInfo = this.info;
+		if (projectCode != null && this.projectProvider != null) {
+			ProjectContext project = this.projectProvider.getProject(projectCode);
+			String projectName = project == null ? projectCode : StringUtils.defaultIfBlank(project.getName(), projectCode);
+			docInfo = new SwaggerEntity.Info(this.info.getDescription(), this.info.getVersion(),
+					this.info.getTitle() + " - " + projectName, this.info.getLicense(), this.info.getConcat());
+		}
+		swaggerEntity.setInfo(docInfo);
 		swaggerEntity.setBasePath(this.basePath);
 		swaggerEntity.addSecurityDefinitions(securityDefinitionMap);
 		swaggerEntity.addSecurity(securityMap);
 
 		for (ApiInfo info : infos) {
 			String groupName = getRootGroupName(info.getGroupId());
-			String requestPath = PathUtils.replaceSlash(this.prefix + magicResourceService.getGroupPath(info.getGroupId()) + "/" + info.getPath());
+			String requestPath = PathUtils.replaceSlash(this.prefix + resolveProjectBasePath(info.getProjectCode()) + "/" + magicResourceService.getGroupPath(info.getGroupId()) + "/" + info.getPath());
 			SwaggerEntity.Path path = new SwaggerEntity.Path(info.getId());
 			path.addTag(groupName);
 			boolean hasBody = false;
@@ -126,6 +158,19 @@ public class SwaggerProvider {
 			return getRootGroupName(group.getParentId());
 		}
 		return group.getName();
+	}
+
+	private String resolveProjectBasePath(String projectCode) {
+		if (StringUtils.isBlank(projectCode)) {
+			return "";
+		}
+		if (this.projectProvider != null) {
+			ProjectContext project = this.projectProvider.getProject(projectCode);
+			if (project != null && StringUtils.isNotBlank(project.getBasePath())) {
+				return project.getBasePath();
+			}
+		}
+		return "/p/" + projectCode;
 	}
 
 	private List<Map<String, Object>> parseParameters(ApiInfo info) {

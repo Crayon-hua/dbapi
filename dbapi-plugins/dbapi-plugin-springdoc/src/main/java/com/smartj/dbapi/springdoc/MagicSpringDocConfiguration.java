@@ -1,12 +1,14 @@
 package com.smartj.dbapi.springdoc;
 
 import jakarta.servlet.ServletContext;
+import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springdoc.core.properties.AbstractSwaggerUiConfigProperties;
 import org.springdoc.core.properties.SpringDocConfigProperties;
 import org.springdoc.core.properties.SwaggerUiConfigParameters;
 import org.springdoc.core.properties.SwaggerUiConfigProperties;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -20,17 +22,22 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import com.smartj.dbapi.core.config.MagicAPIProperties;
 import com.smartj.dbapi.core.config.MagicPluginConfiguration;
+import com.smartj.dbapi.core.context.ProjectProvider;
 import com.smartj.dbapi.core.model.Plugin;
 import com.smartj.dbapi.core.service.MagicResourceService;
 import com.smartj.dbapi.core.service.impl.RequestMagicDynamicRegistry;
+import com.smartj.dbapi.ext.context.ProjectContext;
 import com.smartj.dbapi.springdoc.entity.SwaggerEntity;
 import com.smartj.dbapi.springdoc.entity.SwaggerProvider;
 import com.smartj.dbapi.utils.Mapping;
+import com.smartj.dbapi.utils.PathUtils;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Configuration
 @EnableConfigurationProperties(SpringDocConfig.class)
@@ -47,6 +54,7 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 	private RequestMappingHandlerMapping requestMappingHandlerMapping;
 
 	private final ObjectProvider<RequestMagicDynamicRegistry> requestMagicDynamicRegistryObjectProvider;
+	private final ObjectProvider<ProjectProvider> projectProviderProvider;
 	private final MagicResourceService magicResourceService;
 	private final ServletContext servletContext;
 
@@ -54,10 +62,11 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 
 	private static Logger logger = LoggerFactory.getLogger(MagicSpringDocConfiguration.class);
 
-	public MagicSpringDocConfiguration(MagicAPIProperties properties, SpringDocConfig springDocConfig, ObjectProvider<RequestMagicDynamicRegistry> requestMagicDynamicRegistryObjectProvider, MagicResourceService magicResourceService, ServletContext servletContext) {
+	public MagicSpringDocConfiguration(MagicAPIProperties properties, SpringDocConfig springDocConfig, ObjectProvider<RequestMagicDynamicRegistry> requestMagicDynamicRegistryObjectProvider, ObjectProvider<ProjectProvider> projectProviderProvider, MagicResourceService magicResourceService, ServletContext servletContext) {
 		this.properties = properties;
 		this.springDocConfig = springDocConfig;
 		this.requestMagicDynamicRegistryObjectProvider = requestMagicDynamicRegistryObjectProvider;
+		this.projectProviderProvider = projectProviderProvider;
 		this.magicResourceService = magicResourceService;
 		this.servletContext = servletContext;
 	}
@@ -73,9 +82,11 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 	public SwaggerUiConfigProperties magicSwaggerUiConfigProperties(SwaggerUiConfigProperties swaggerUiConfigProperties, SpringDocConfigProperties springDocConfigProperties){
 		Set<AbstractSwaggerUiConfigProperties.SwaggerUrl> urls = swaggerUiConfigProperties.getUrls();
 		if (urls == null){
-			urls = new HashSet<>();
+			urls = new LinkedHashSet<>();
 			AbstractSwaggerUiConfigProperties.SwaggerUrl url = new AbstractSwaggerUiConfigProperties.SwaggerUrl("default", springDocConfigProperties.getApiDocs().getPath(), null);
 			urls.add(url);
+		} else {
+			urls = new LinkedHashSet<>(urls);
 		}
 		urls.add(new AbstractSwaggerUiConfigProperties.SwaggerUrl(springDocConfig.getGroupName(), servletContext.getContextPath() + springDocConfig.getLocation(), null){
 			@Override
@@ -92,7 +103,33 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 			}
 		});
 		swaggerUiConfigProperties.setUrls(urls);
-		return swaggerUiConfigProperties;
+		DynamicSwaggerUiConfigProperties dynamic = new DynamicSwaggerUiConfigProperties(this);
+		BeanUtils.copyProperties(swaggerUiConfigProperties, dynamic);
+		return dynamic;
+	}
+
+	private static class DynamicSwaggerUiConfigProperties extends SwaggerUiConfigProperties {
+
+		private final MagicSpringDocConfiguration configuration;
+
+		private DynamicSwaggerUiConfigProperties(MagicSpringDocConfiguration configuration) {
+			this.configuration = configuration;
+		}
+
+		@Override
+		public Set<SwaggerUrl> getUrls() {
+			Set<SwaggerUrl> urls = super.getUrls();
+			Set<SwaggerUrl> result = urls == null ? new LinkedHashSet<>() : new LinkedHashSet<>(urls);
+			configuration.addProjectUrls(result);
+			return result;
+		}
+
+		@Override
+		public Set<SwaggerUrl> cloneUrls() {
+			return getUrls().stream()
+					.map(swaggerUrl -> new SwaggerUrl(swaggerUrl.getName(), swaggerUrl.getUrl(), swaggerUrl.getDisplayName()))
+					.collect(Collectors.toCollection(LinkedHashSet::new));
+		}
 	}
 
 	@Bean
@@ -121,10 +158,42 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 					urls = new HashSet<>(urls);
 				}
 				urls.add(new SwaggerUrl(springDocConfig.getGroupName(), servletContext.getContextPath() + springDocConfig.getLocation(), null));
+				addProjectUrls(urls);
 				params.put("urls", urls);
 				return params;
 			}
 		};
+	}
+
+	private void addProjectUrls(Set<AbstractSwaggerUiConfigProperties.SwaggerUrl> urls) {
+		ProjectProvider projectProvider = projectProviderProvider.getIfAvailable();
+		if (projectProvider == null) {
+			return;
+		}
+		for (ProjectContext project : projectProvider.getProjects()) {
+			if (project == null || StringUtils.isBlank(project.getCode()) || !project.isEnabled()) {
+				continue;
+			}
+			String code = StringUtils.trim(project.getCode());
+			String displayName = StringUtils.defaultIfBlank(project.getName(), code);
+			urls.add(new AbstractSwaggerUiConfigProperties.SwaggerUrl("project:" + code,
+					servletContext.getContextPath() + projectLocation(code), displayName));
+		}
+	}
+
+	private String projectLocation(String projectCode) {
+		return projectLocationPrefix() + projectCode + "/swagger2.json";
+	}
+
+	private String projectLocationPattern() {
+		return projectLocationPrefix() + "{projectCode}/swagger2.json";
+	}
+
+	private String projectLocationPrefix() {
+		String location = StringUtils.defaultIfBlank(springDocConfig.getLocation(), "/v2/api-docs/dbapi/swagger2.json");
+		int index = location.lastIndexOf('/');
+		String base = index >= 0 ? location.substring(0, index + 1) : "/";
+		return PathUtils.replaceSlash(base + "project/");
 	}
 
 
@@ -162,8 +231,12 @@ public class MagicSpringDocConfiguration implements MagicPluginConfiguration {
 		}
 		// 构建文档信息
 		SwaggerProvider swaggerProvider = new SwaggerProvider(requestMagicDynamicRegistryObjectProvider.getObject(), magicResourceService, servletContext.getContextPath(),
-				info, properties.isPersistenceResponseBody(), properties.getPrefix(), securityDefinitionMap, securityMap);
+				info, properties.isPersistenceResponseBody(), properties.getPrefix(), securityDefinitionMap, securityMap,
+				projectProviderProvider.getIfAvailable());
 		// 注册swagger.json
 		mapping.register(requestMappingInfo, swaggerProvider, SwaggerProvider.class.getDeclaredMethod("swaggerJson"));
+		// 注册按项目拆分的swagger.json
+		RequestMappingInfo projectMapping = mapping.paths(projectLocationPattern()).build();
+		mapping.register(projectMapping, swaggerProvider, SwaggerProvider.class.getDeclaredMethod("projectSwaggerJson", String.class));
 	}
 }
