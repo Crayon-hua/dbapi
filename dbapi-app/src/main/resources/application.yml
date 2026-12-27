@@ -42,7 +42,7 @@ dbapi:
     exception: 500 #执行出现异常的code值
   security:
     username: ${DBAPI_ADMIN_USERNAME:admin} # 登录用的用户名
-    password: ${DBAPI_ADMIN_PASSWORD:tswcbyy} # 登录用的密码
+    password: ${DBAPI_ADMIN_PASSWORD:} # 登录用的密码
   #定时任务
   task:
     thread-name-prefix: magic-task- #线程池名字前缀
