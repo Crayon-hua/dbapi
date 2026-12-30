@@ -1,15 +1,25 @@
+<div align="center">
+
+<img src="./docs/dbapi-logo.png" alt="dbapi" width="84" />
+
 # dbapi
 
-[![构建状态](https://github.com/Crayon-hua/dbapi/actions/workflows/build.yml/badge.svg)](https://github.com/Crayon-hua/dbapi/actions/workflows/build.yml)
-[![GitHub Release](https://img.shields.io/github/v/release/Crayon-hua/dbapi)](https://github.com/Crayon-hua/dbapi/releases)
-![Java 21](https://img.shields.io/badge/Java-21-007396)
-[![MIT License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+**在浏览器中编写 SQL 和脚本，直接发布为 HTTP API。**
 
-**在浏览器里编写 SQL 和脚本，将查询发布为 HTTP API。** dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。开发者可以在工作台中配置数据源、调试接口、查看历史版本，并按项目生成 OpenAPI 文档。
+![Java 21](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)
+![Spring Boot 4](https://img.shields.io/badge/Spring_Boot-4-6DB33F?logo=springboot&logoColor=white)
+![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[快速启动](#快速启动) · [下载版本](https://github.com/Crayon-hua/dbapi/releases) · [开发指南](docs/development.md) · [架构与扩展](docs/架构与扩展指南.md) · [反馈问题](https://github.com/Crayon-hua/dbapi/issues)
+[🚀 快速启动](#快速启动) · [📖 开发指南](./docs/development.md) · [🧩 架构与扩展](./docs/架构与扩展指南.md) · [📦 构建产物](https://github.com/Crayon-hua/dbapi/actions/workflows/build.yml) · [💬 反馈问题](https://github.com/Crayon-hua/dbapi/issues)
+
+</div>
+
+---
 
 ## 用 dbapi 可以做什么
+
+dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。你可以在同一个工作台里配置数据源、调试接口、查看历史版本，并按项目生成 OpenAPI 文档。
 
 | 场景 | 能力 |
 | --- | --- |
