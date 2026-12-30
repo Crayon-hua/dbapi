@@ -2,6 +2,10 @@
 
 推送到 main、向 main 提交 PR 或在 Actions 中手动运行 **Build and release** 时，工作流执行测试、构建应用并在运行摘要中预览发布说明。构建产物保留 14 天。手动运行不会发布版本。
 
+## 版本号约定
+
+小版本保持主版本号不变。以 `v2.0.0` 为例，修复或文档更新可发布 `v2.0.1`，向后兼容的新功能可发布 `v2.1.0`。仅在明确发布不兼容变更时升级主版本号。
+
 ## 发布步骤
 
 1. 确认 main 的构建通过，在 Actions 摘要中检查变更分类。发布前检查根 POM 的库版本、应用 POM 的依赖与应用版本。标签仅用于 GitHub Release，不会重写 Maven 版本。
@@ -10,8 +14,8 @@
    ```bash
    git switch main
    git pull --ff-only
-   git tag -a v2.0.0-rc.1 -m "dbapi v2.0.0-rc.1"
-   git push origin v2.0.0-rc.1
+   git tag -a v2.0.1-rc.1 -m "dbapi v2.0.1-rc.1"
+   git push origin v2.0.1-rc.1
    ```
 
 3. 检查 GitHub Releases。带后缀的标签会标为预发布，正式版使用 `vX.Y.Z`。推送以 v 开头但不符合格式的标签会导致检查失败。只有发布任务获得仓库内容写权限，使用内置 GITHUB_TOKEN，无需个人令牌。
@@ -23,7 +27,7 @@
 
 范围内的非合并提交按 [README 中的约定](../README.md#参与贡献)分组，并附提交链接。正文中以 `BREAKING CHANGE:` 开头的变更也会优先归入不兼容变更。无法识别的标题保留在其他变更中，空栏目自动隐藏。提交内容按原文展示，请直接用面向用户的语言描述效果。
 
-本地可在仓库根目录运行 `python3 .github/scripts/notes.py`，查看生成的 `release-notes.md`。预览候选版本时先设置环境变量 `RELEASE_TAG=v2.0.0-rc.1`。
+本地可在仓库根目录运行 `python3 .github/scripts/notes.py`，查看生成的 `release-notes.md`。预览候选版本时先设置环境变量 `RELEASE_TAG=v2.0.1-rc.1`。
 
 ## 赞助
 

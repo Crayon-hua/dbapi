@@ -11,7 +11,7 @@
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[🚀 快速启动](#快速启动) · [📖 开发指南](./docs/development.md) · [🧩 架构与扩展](./docs/架构与扩展指南.md) · [📦 构建产物](https://github.com/zwkmdj/dbapi/actions/workflows/build.yml) · [💬 反馈问题](https://github.com/zwkmdj/dbapi/issues)
+[🚀 快速启动](#快速启动) · [📖 开发指南](./docs/development.md) · [🧩 架构与扩展](./docs/架构与扩展指南.md) · [📦 版本下载](https://github.com/zwkmdj/dbapi/releases) · [💬 反馈问题](https://github.com/zwkmdj/dbapi/issues)
 
 </div>
 
@@ -33,25 +33,51 @@ dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。你�
 
 ## 快速启动
 
-安装 Git、Docker 和 Docker Compose 后，在 Bash 中执行以下命令。Compose 会启动 MySQL 和 dbapi，首次构建需要下载 Maven 和 npm 依赖。
+**准备 Java 21 和 MySQL 8 即可。** `dbapi-app.jar` 已包含 Web 工作台和后端服务，无需克隆仓库、安装 Node.js 或单独部署前端。
 
-```bash
-git clone https://github.com/zwkmdj/dbapi.git
-cd dbapi/deploy
-cp .env.example .env
+### 1. 下载文件
+
+前往 [Releases](https://github.com/zwkmdj/dbapi/releases) 选择已发布版本，下载附件 `dbapi-app.jar`。若尚未发布首个版本，可使用下方的[源码构建方式](#从源码构建)。
+
+首次安装还需要 [MySQL 初始化脚本](deploy/init/mysql/01-schema.sql)。请在对应版本标签中打开该文件，下载原始文件 `01-schema.sql`，与 JAR 放在同一目录。
+
+### 2. 初始化数据库
+
+在下载目录打开终端，执行 `mysql -u root -p` 登录 MySQL，然后在 MySQL 提示符下执行以下命令。已有数据库升级时请先备份，跳过新建库步骤。
+
+```sql
+CREATE DATABASE dbapi DEFAULT CHARACTER SET utf8mb4;
+USE dbapi;
+SOURCE 01-schema.sql
+EXIT
 ```
 
-编辑 `.env`，分别设置 `MYSQL_ROOT_PASSWORD`、`MYSQL_PASSWORD` 和 `DBAPI_ADMIN_PASSWORD`，然后启动服务。
+### 3. 启动服务
 
-```bash
-docker compose up -d --build
-docker compose ps
-docker compose logs -f dbapi
+默认连接本机 `localhost:3306/dbapi`。将下面的账号替换为有权访问该库的 MySQL 用户，分别填写数据库密码和工作台登录密码。若使用远程数据库，请额外设置 `DBAPI_DATASOURCE_URL`，详见[连接配置](docs/development.md)。
+
+**Windows PowerShell**
+
+```powershell
+$env:DBAPI_DATASOURCE_USERNAME = "数据库用户名"
+$env:DBAPI_DATASOURCE_PASSWORD = "数据库密码"
+$env:DBAPI_ADMIN_PASSWORD = "自定义工作台密码"
+java -jar dbapi-app.jar
 ```
 
-打开 [Web 工作台](http://localhost:8888/dbapi/web)，使用默认用户名 `admin` 和刚设置的工作台密码登录。端口、数据卷和初始化脚本见 [Docker 部署指南](deploy/README.md)。
+**Linux / macOS**
 
-> 工作台可以执行脚本并访问数据库。请限制管理入口和数据库端口的访问范围，按需开放业务接口及 MCP 端点。不要提交 `.env` 或真实凭据。
+```bash
+export DBAPI_DATASOURCE_USERNAME='数据库用户名'
+export DBAPI_DATASOURCE_PASSWORD='数据库密码'
+export DBAPI_ADMIN_PASSWORD='自定义工作台密码'
+java -jar dbapi-app.jar
+```
+
+打开 **[http://localhost:8888/dbapi/web](http://localhost:8888/dbapi/web)**，使用 `admin` 和刚设置的工作台密码登录。
+
+> 工作台可以执行脚本并访问数据库。请限制管理入口和数据库端口的访问范围，按需开放业务接口及 MCP 端点。
+
 
 ## 第一个接口
 
@@ -77,7 +103,9 @@ mvn -f dbapi-app/pom.xml clean package
 java -jar dbapi-app/target/dbapi-app-2.0.0.jar
 ```
 
-根项目构建核心库、工作台资源和插件。启动应用有独立的 POM，需要第二条命令单独打包。使用 [Releases](https://github.com/zwkmdj/dbapi/releases) 中的预构建包时，完成数据库和环境变量配置后直接运行 `java -jar dbapi-app.jar`。
+根项目构建核心库、工作台资源和插件。启动应用有独立的 POM，需要单独打包。
+
+如果希望用 Docker Compose 同时启动 MySQL 和 dbapi，请参阅 [Docker 部署指南](deploy/README.md)。该方式会从源码构建镜像。
 
 ## 参与贡献
 
