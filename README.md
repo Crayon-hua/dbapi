@@ -1,6 +1,9 @@
 <div align="center">
 
-<h1 align="center"><img src="./docs/dbapi-logo.svg" alt="" width="44" height="44" align="middle" />&nbsp;dbapi</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/dbapi-wordmark-dark.svg">
+  <img src="./docs/dbapi-wordmark-light.svg" width="164" alt="dbapi">
+</picture>
 
 **在浏览器中编写 SQL 和脚本，直接发布为 HTTP API。**
 

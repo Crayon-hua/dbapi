@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 226 64" width="226" height="64" role="img" aria-label="dbapi">
+<g transform="translate(0 2) scale(.47)">
+<g fill="#0646f5">
+<ellipse cx="44" cy="31" rx="37" ry="15"/>
+<path d="M7 39C18 55 70 55 81 39V55C81 75 7 75 7 55Z"/>
+<path d="M7 63C18 79 70 79 81 63V78C81 98 7 98 7 78Z"/>
+<path d="M7 86C18 102 70 102 81 86V98C81 118 7 118 7 98Z"/>
+</g>
+<g fill="#00cdb5">
+<path d="M64 65H80Q94 65 96 52Q98 41 109 41M80 65Q94 65 96 78Q98 89 109 89" fill="none" stroke="#00cdb5" stroke-width="10" stroke-linecap="round"/>
+<circle cx="109" cy="41" r="12"/><circle cx="109" cy="89" r="12"/>
+</g>
+</g>
+<g fill="#182235" fill-rule="evenodd">
+  <path transform="translate(69)" d="M0 34C0 24 6 18 14 18C18 18 21 19.5 23 22V6H31V49H23V45.5C21 48.5 17.5 50 13.5 50C5.5 50 0 43.5 0 34ZM8 34A7.8 9 0 1 0 23.6 34A7.8 9 0 1 0 8 34Z"/>
+  <path transform="translate(137) scale(-1 1)" d="M0 34C0 24 6 18 14 18C18 18 21 19.5 23 22V6H31V49H23V45.5C21 48.5 17.5 50 13.5 50C5.5 50 0 43.5 0 34ZM8 34A7.8 9 0 1 0 23.6 34A7.8 9 0 1 0 8 34Z"/>
+  <path transform="translate(141)" d="M0 34C0 24 6 18 14 18C18 18 21 19.5 23 22V19H31V49H23V45.5C21 48.5 17.5 50 13.5 50C5.5 50 0 43.5 0 34ZM8 34A7.8 9 0 1 0 23.6 34A7.8 9 0 1 0 8 34Z"/>
+  <path transform="translate(208) scale(-1 1)" d="M0 34C0 24 6 18 14 18C18 18 21 19.5 23 22V19H31V60H23V45.5C21 48.5 17.5 50 13.5 50C5.5 50 0 43.5 0 34ZM8 34A7.8 9 0 1 0 23.6 34A7.8 9 0 1 0 8 34Z"/>
+  <path d="M214 19h8v30h-8z"/>
+  <circle cx="218" cy="10" r="4.6"/>
+</g>
+</svg>
