@@ -125,7 +125,7 @@ mvn clean install
 mvn -f dbapi-app/pom.xml clean package
 
 # 启动应用（内置已构建好的 Web 工作台）
-java -jar dbapi-app/target/dbapi-app-2.0.0.jar
+java -jar dbapi-app/target/dbapi-app-2.0.1.jar
 ```
 
 > `-Dexec.skip=true` 用于跳过部分插件前端控制台脚本的 npm 构建。首次构建或修改插件前端后可按需去掉。

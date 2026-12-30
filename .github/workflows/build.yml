@@ -12,6 +12,10 @@ permissions:
 
 jobs:
   build:
+    outputs:
+      image: ${{ steps.package.outputs.image }}
+      version: ${{ steps.package.outputs.version }}
+      tags: ${{ steps.package.outputs.tags }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -42,17 +46,57 @@ jobs:
           mkdir dist
           cp dbapi-app/target/dbapi-app-*.jar dist/dbapi-app.jar
           cp deploy/init/mysql/01-schema.sql LICENSE NOTICE release-notes.md dist/
-          cd dist
-          sha256sum dbapi-app.jar 01-schema.sql > SHA256SUMS
+          cp deploy/Dockerfile dist/
+      - name: Prepare versioned Compose bundle
+        id: package
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: python3 deploy/package.py
+      - name: Checksum release assets
+        working-directory: dist
+        run: |
+          files=(dbapi-app.jar 01-schema.sql)
+          if [[ -f dbapi-compose.zip ]]; then files+=(dbapi-compose.zip); fi
+          sha256sum "${files[@]}" > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: dbapi
           path: dist/
           retention-days: 14
 
-  release:
+  image:
     if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbapi
+      - run: sha256sum -c SHA256SUMS
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: release
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ needs.build.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.build.outputs.version }}
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build, image]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,4 +114,4 @@ jobs:
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" --verify-tag --title "dbapi $TAG" \
-            --notes-file release-notes.md "${flags[@]}" dbapi-app.jar 01-schema.sql SHA256SUMS LICENSE NOTICE
+            --notes-file release-notes.md "${flags[@]}" dbapi-app.jar 01-schema.sql dbapi-compose.zip SHA256SUMS LICENSE NOTICE

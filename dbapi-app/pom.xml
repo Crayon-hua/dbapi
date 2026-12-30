@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.smartj.dbapi</groupId>
     <artifactId>dbapi-app</artifactId>
-    <version>2.0.0</version>
+    <version>2.0.1</version>
     <name>dbapi-app</name>
     <description>dbapi-app</description>
     <properties>

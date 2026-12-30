@@ -15,7 +15,7 @@ RUN mvn -B -DskipTests install \
     && mvn -B -DskipTests -f dbapi-app/pom.xml package
 
 # ---------- 运行阶段 ----------
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre-jammy AS runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl tzdata \
@@ -25,7 +25,7 @@ RUN apt-get update \
     && chown -R dbapi:dbapi /app /data/dbapi
 
 WORKDIR /app
-COPY --from=build /workspace/dbapi-app/target/dbapi-app-*.jar /app/dbapi-app.jar
+
 
 USER dbapi
 ENV HOME=/home/dbapi \
@@ -38,3 +38,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=5 \
     CMD curl -fsS http://127.0.0.1:8888/dbapi/web/index.html >/dev/null || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/dbapi-app.jar"]
+
+# GitHub Actions uses the tested JAR from the release artifact.
+FROM runtime AS release
+COPY dbapi-app.jar /app/dbapi-app.jar
+COPY LICENSE NOTICE /app/
+
+# Default target for a local build from source.
+FROM runtime AS local
+COPY --from=build /workspace/dbapi-app/target/dbapi-app-*.jar /app/dbapi-app.jar

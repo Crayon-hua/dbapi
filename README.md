@@ -22,6 +22,19 @@ dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。你�
 
 ## 快速启动
 
+**Docker Compose** · 在 [最新正式版](../../releases/latest) 的 Assets 中下载 `dbapi-compose.zip` 并解压。包内已配置同版本的 GHCR 镜像和初始化 SQL。无需克隆源码或安装 Java。
+
+```bash
+cp .env.example .env
+# 编辑 .env，分别填写 MYSQL_PASSWORD、MYSQL_ROOT_PASSWORD、DBAPI_ADMIN_PASSWORD
+docker compose pull
+docker compose up -d
+```
+
+访问 [工作台](http://localhost:8888/dbapi/web)，使用 `admin` 和设置的工作台密码登录。详见 [Docker 部署与升级](deploy/README.md)。旧版本若没有 Compose 附件，可按下面的 JAR 方式启动。
+
+### 手动运行 JAR
+
 **一个 JAR 同时提供后端服务和 Web 工作台。** 准备 Java 21、MySQL 8 和 MySQL 命令行客户端即可。无需拉取源码、安装 Node.js 或单独部署前端。
 
 ### 1. 下载文件
@@ -115,6 +128,8 @@ java -jar dbapi-app.jar
 
 ## 版本升级
 
+Docker 用户请查看 [Compose 升级说明](deploy/README.md#升级)。以下步骤适用于 JAR 部署。
+
 1. 在 [版本列表](../../releases) 查看当前版本到目标版本之间的更新说明，确认 Java 版本、配置项和数据库结构是否有变化。
 2. 备份元数据库、启动配置和原 JAR。下载目标版本的 `dbapi-app.jar`，按该版本的 `SHA256SUMS` 核对文件。
 3. 停止旧服务。若发布说明提供数据库迁移步骤，请按顺序执行。`01-schema.sql` 用于首次建表，不能代替升级脚本。
@@ -136,7 +151,7 @@ java -jar dbapi-app.jar
 
 | 你的目标 | 参考文档 |
 | --- | --- |
-| 用 Docker Compose 一起启动 MySQL 和 dbapi | [Docker 部署指南](deploy/README.md) · 从源码构建镜像，首次启动自动建表 |
+| 用 Docker Compose 一起启动 MySQL 和 dbapi | [Docker 部署指南](deploy/README.md) · 拉取预构建镜像，首次启动自动建表 |
 | 修改源码或在 Spring Boot 中引入 Starter | [开发指南](docs/development.md) · 环境配置、模块说明与 Maven 依赖 |
 | 开发插件或扩展脚本能力 | [架构与扩展指南](docs/架构与扩展指南.md) |
 | 维护版本和自动生成更新说明 | [发布指南](docs/releasing.md) |

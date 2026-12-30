@@ -9,28 +9,25 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-dbapi}
       MYSQL_USER: ${MYSQL_USER:-dbapi}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dbapi123456}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请设置 MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请设置 MYSQL_ROOT_PASSWORD}
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       - ./init/mysql/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 30s
 
   dbapi:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    image: dbapi:${DBAPI_IMAGE_TAG:-latest}
+    image: "${DBAPI_IMAGE:?请在 .env 设置 DBAPI_IMAGE}:${DBAPI_IMAGE_TAG:-latest}"
     container_name: dbapi-app
     restart: unless-stopped
     depends_on:
@@ -43,7 +40,7 @@ services:
       JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1g}
       DBAPI_DATASOURCE_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-dbapi}?allowMultiQueries=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
       DBAPI_DATASOURCE_USERNAME: ${MYSQL_USER:-dbapi}
-      DBAPI_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-dbapi123456}
+      DBAPI_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?请设置 MYSQL_PASSWORD}
       DBAPI_ADMIN_USERNAME: ${DBAPI_ADMIN_USERNAME:-admin}
       DBAPI_ADMIN_PASSWORD: ${DBAPI_ADMIN_PASSWORD:?请在 deploy/.env 中设置 DBAPI_ADMIN_PASSWORD}
       DBAPI_SECRET_KEY: ${DBAPI_SECRET_KEY:-}
