@@ -11,7 +11,7 @@
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[🚀 快速启动](#快速启动) · [📖 开发指南](./docs/development.md) · [🧩 架构与扩展](./docs/架构与扩展指南.md) · [📦 构建产物](https://github.com/Crayon-hua/dbapi/actions/workflows/build.yml) · [💬 反馈问题](https://github.com/Crayon-hua/dbapi/issues)
+[🚀 快速启动](#快速启动) · [📖 开发指南](./docs/development.md) · [🧩 架构与扩展](./docs/架构与扩展指南.md) · [📦 构建产物](https://github.com/zwkmdj/dbapi/actions/workflows/build.yml) · [💬 反馈问题](https://github.com/zwkmdj/dbapi/issues)
 
 </div>
 
@@ -36,7 +36,7 @@ dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。你�
 安装 Git、Docker 和 Docker Compose 后，在 Bash 中执行以下命令。Compose 会启动 MySQL 和 dbapi，首次构建需要下载 Maven 和 npm 依赖。
 
 ```bash
-git clone https://github.com/Crayon-hua/dbapi.git
+git clone https://github.com/zwkmdj/dbapi.git
 cd dbapi/deploy
 cp .env.example .env
 ```
@@ -77,11 +77,11 @@ mvn -f dbapi-app/pom.xml clean package
 java -jar dbapi-app/target/dbapi-app-2.0.0.jar
 ```
 
-根项目构建核心库、工作台资源和插件。启动应用有独立的 POM，需要第二条命令单独打包。使用 [Releases](https://github.com/Crayon-hua/dbapi/releases) 中的预构建包时，完成数据库和环境变量配置后直接运行 `java -jar dbapi-app.jar`。
+根项目构建核心库、工作台资源和插件。启动应用有独立的 POM，需要第二条命令单独打包。使用 [Releases](https://github.com/zwkmdj/dbapi/releases) 中的预构建包时，完成数据库和环境变量配置后直接运行 `java -jar dbapi-app.jar`。
 
 ## 参与贡献
 
-欢迎[提交问题](https://github.com/Crayon-hua/dbapi/issues/new)或发起 Pull Request。报告问题时请附上版本、数据库类型、最小复现步骤和脱敏日志。修改功能时请补充测试，并在 PR 中说明验证方式。
+欢迎[提交问题](https://github.com/zwkmdj/dbapi/issues/new)或发起 Pull Request。报告问题时请附上版本、数据库类型、最小复现步骤和脱敏日志。修改功能时请补充测试，并在 PR 中说明验证方式。
 
 提交标题采用 `类型(可选范围): 简短描述`。合并时如果使用 Squash，请保留类型前缀。发布说明会从 Git 提交标题自动生成。
 
