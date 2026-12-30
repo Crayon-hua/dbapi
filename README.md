@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./docs/dbapi-logo.png" alt="dbapi" width="84" />
+<img src="./docs/dbapi-logo.svg" alt="dbapi" width="84" />
 
 # dbapi
 
@@ -11,7 +11,7 @@
 ![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
-[快速启动](#快速启动) · [第一个接口](#第一个接口) · [Docker 部署](deploy/README.md) · [开发指南](docs/development.md) · [全部版本](https://github.com/Crayon-hua/dbapi/releases)
+[快速启动](#快速启动) · [第一个接口](#第一个接口) · [Docker 部署](deploy/README.md) · [开发指南](docs/development.md) · [全部版本](../../releases)
 
 </div>
 
@@ -25,13 +25,15 @@ dbapi 是基于 Spring Boot 和 magic-script 的开源数据服务平台。你�
 
 ### 1. 下载文件
 
-以下文件均对应 [v2.0.0](https://github.com/Crayon-hua/dbapi/releases/tag/v2.0.0)。将前两个文件保存到同一目录，在该目录打开终端。
+前往 [最新正式版](../../releases/latest)，在 **Assets** 中下载同一版本的文件。首次安装时，将 JAR 和 SQL 脚本放在同一目录，然后在该目录打开终端。
 
 | 文件 | 用途 |
 | --- | --- |
-| [dbapi-app.jar](https://github.com/Crayon-hua/dbapi/releases/download/v2.0.0/dbapi-app.jar) | 运行应用，约 64.5 MiB |
-| [01-schema.sql](https://raw.githubusercontent.com/Crayon-hua/dbapi/v2.0.0/deploy/init/mysql/01-schema.sql) | 首次安装时创建元数据表。若浏览器显示脚本内容，请另存为 `01-schema.sql` |
-| [SHA256SUMS](https://github.com/Crayon-hua/dbapi/releases/download/v2.0.0/SHA256SUMS) | 可选，用于核对 JAR 的 SHA-256 校验值 |
+| [dbapi-app.jar](../../releases/latest/download/dbapi-app.jar) | 启动 Web 工作台和后端服务 |
+| `01-schema.sql` | 首次安装时创建 MySQL 元数据表 |
+| [SHA256SUMS](../../releases/latest/download/SHA256SUMS) | 可选，用于核对下载文件的 SHA-256 校验值 |
+
+如果所选版本没有附带 SQL 文件，请在发布页点击对应的标签，打开 [初始化脚本](deploy/init/mysql/01-schema.sql) 所在的 `deploy/init/mysql/` 目录，下载该版本的 `01-schema.sql`。
 
 ### 2. 初始化 MySQL
 
@@ -47,7 +49,7 @@ SHOW TABLES;
 EXIT
 ```
 
-新库应包含 `dbapi_api_file`、`dbapi_project`、`dbapi_backup_record` 和 `dbapi_audit_log` 四张表。升级已有实例前请备份数据，并查看目标版本的发布说明。
+新库应包含 `dbapi_api_file`、`dbapi_project`、`dbapi_backup_record` 和 `dbapi_audit_log` 四张表。已有实例请参阅[版本升级](#版本升级)。
 
 ### 3. 启动应用
 
@@ -78,7 +80,7 @@ java -jar dbapi-app.jar
 打开 **[http://localhost:8888/dbapi/web](http://localhost:8888/dbapi/web)**，使用 `admin` 和上一步设置的 `DBAPI_ADMIN_PASSWORD` 登录。
 
 > [!IMPORTANT]
-> 工作台可以执行脚本和访问数据库。v2.0.0 默认开启 MCP，默认关闭审计和数据权限。请限制管理入口的访问范围。若不使用 MCP，可在启动时运行 `java -jar dbapi-app.jar --dbapi.mcp.enable=false`。
+> 工作台可以执行脚本和访问数据库。默认开启 MCP，默认关闭审计和数据权限。请限制管理入口的访问范围。若不使用 MCP，可在启动时运行 `java -jar dbapi-app.jar --dbapi.mcp.enable=false`。
 
 ## 第一个接口
 
@@ -110,6 +112,13 @@ java -jar dbapi-app.jar
 
 </details>
 
+## 版本升级
+
+1. 在 [版本列表](../../releases) 查看当前版本到目标版本之间的更新说明，确认 Java 版本、配置项和数据库结构是否有变化。
+2. 备份元数据库、启动配置和原 JAR。下载目标版本的 `dbapi-app.jar`，按该版本的 `SHA256SUMS` 核对文件。
+3. 停止旧服务。若发布说明提供数据库迁移步骤，请按顺序执行。`01-schema.sql` 用于首次建表，不能代替升级脚本。
+4. 替换 JAR，沿用原有环境变量和启动参数重新启动。登录工作台，确认已有项目和接口可用。
+
 ## 功能与扩展
 
 | 场景 | 支持的能力 |
@@ -134,19 +143,19 @@ java -jar dbapi-app.jar
 <details>
 <summary>从源码构建并运行</summary>
 
-准备 JDK 21、Maven 3.9+ 和 Node.js 22。按照上文初始化 MySQL 并设置环境变量，然后在仓库根目录执行以下命令。启动应用使用独立的 POM，需要在核心库和插件安装完成后单独打包。
+准备 JDK 21、Maven 3.9+ 和 Node.js 22。按照上文初始化 MySQL 并设置环境变量，然后在仓库根目录使用 Bash 执行以下命令。启动应用使用独立的 POM，需要在核心库和插件安装完成后单独打包。
 
 ```bash
 mvn clean install
 mvn -f dbapi-app/pom.xml clean package
-java -jar dbapi-app/target/dbapi-app-2.0.0.jar
+java -jar dbapi-app/target/dbapi-app-*.jar
 ```
 
 </details>
 
 ## 参与贡献
 
-如果问题也能在上游项目复现，欢迎到 [zwkmdj/dbapi 的 Issues](https://github.com/zwkmdj/dbapi/issues) 反馈。请附上应用版本、数据库类型、最小复现步骤和脱敏日志。提交 Pull Request 时，请说明改动范围和验证方法。
+欢迎通过 [Issues](https://github.com/zwkmdj/dbapi/issues) 向我们报告问题或提出建议。报告问题时，请附上应用版本、数据库类型、最小复现步骤和脱敏日志。我们也欢迎改进文档、修复问题和增加测试的 Pull Request，请说明改动范围和验证方法。
 
 发布说明按提交标题自动分类。标题可包含模块名，例如 `fix(driver): 修复离线导入失败`。使用 Squash 合并时，请保留类型前缀。
 
