@@ -35,7 +35,7 @@ def main():
     tag = os.getenv("RELEASE_TAG", "")
     if tag and not VERSION.fullmatch(tag):
         raise ValueError("Expected vX.Y.Z or vX.Y.Z-rc.1")
-    url = "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "Crayon-hua/dbapi")
+    url = "https://github.com/" + os.getenv("GITHUB_REPOSITORY", "zwkmdj/dbapi")
     sponsor = os.getenv("SPONSOR_URL", "").strip()
     lines = []
     if sponsor:
