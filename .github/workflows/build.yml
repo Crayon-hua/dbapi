@@ -1,0 +1,73 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Generate release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          SPONSOR_URL: ${{ vars.SPONSOR_URL }}
+        run: |
+          python3 .github/scripts/notes.py
+          cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test and install modules
+        run: mvn -B -ntp clean install
+      - name: Package standalone application
+        run: |
+          mvn -B -ntp -f dbapi-app/pom.xml clean package
+          mkdir dist
+          cp dbapi-app/target/dbapi-app-*.jar dist/dbapi-app.jar
+          cp LICENSE NOTICE release-notes.md dist/
+          cd dist
+          sha256sum dbapi-app.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dbapi
+          path: dist/
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dbapi
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          sha256sum -c SHA256SUMS
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "dbapi $TAG" \
+            --notes-file release-notes.md "${flags[@]}" dbapi-app.jar SHA256SUMS LICENSE NOTICE

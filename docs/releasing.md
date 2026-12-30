@@ -1,0 +1,30 @@
+# 发布 dbapi
+
+推送到 main、向 main 提交 PR 或在 Actions 中手动运行 **Build and release** 时，工作流执行测试、构建应用并在运行摘要中预览发布说明。构建产物保留 14 天。手动运行不会发布版本。
+
+## 发布步骤
+
+1. 确认 main 的构建通过，在 Actions 摘要中检查变更分类。发布前检查根 POM 的库版本、应用 POM 的依赖与应用版本。标签仅用于 GitHub Release，不会重写 Maven 版本。
+2. 在目标提交上创建标签并推送。以下以候选版本为例，请替换成实际版本。
+
+   ```bash
+   git switch main
+   git pull --ff-only
+   git tag -a v2.0.0-rc.1 -m "dbapi v2.0.0-rc.1"
+   git push origin v2.0.0-rc.1
+   ```
+
+3. 检查 GitHub Releases。带后缀的标签会标为预发布，正式版使用 `vX.Y.Z`。推送以 v 开头但不符合格式的标签会导致检查失败。只有发布任务获得仓库内容写权限，使用内置 GITHUB_TOKEN，无需个人令牌。
+4. 下载同一版本的 `dbapi-app.jar` 和 `SHA256SUMS`，在下载目录运行 `sha256sum -c SHA256SUMS`。发布附件还包括 LICENSE 和 NOTICE。
+
+## 更新说明
+
+[生成脚本](../.github/scripts/notes.py)沿当前分支的第一父提交查找最近的版本标签。正式版忽略预发布标签，避免漏掉候选版本中的变更。预发布版使用最近的正式或预发布标签。首次发布包含全部历史。若候选版和正式版指向同一提交，正式版仍包含上个正式版以来的更新。
+
+范围内的非合并提交按 [README 中的约定](../README.md#参与贡献)分组，并附提交链接。正文中以 `BREAKING CHANGE:` 开头的变更也会优先归入不兼容变更。无法识别的标题保留在其他变更中，空栏目自动隐藏。提交内容按原文展示，请直接用面向用户的语言描述效果。
+
+本地可在仓库根目录运行 `python3 .github/scripts/notes.py`，查看生成的 `release-notes.md`。预览候选版本时先设置环境变量 `RELEASE_TAG=v2.0.0-rc.1`。
+
+## 赞助
+
+在仓库 Settings → Secrets and variables → Actions → Variables 中添加仓库变量 `SPONSOR_URL`，填写项目公开的 HTTPS 赞助页面。配置后，后续发布说明顶部会显示赞助链接。未配置或留空时，整个赞助栏目隐藏，发布说明直接从更新内容开始。
